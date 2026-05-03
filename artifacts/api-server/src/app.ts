@@ -5,6 +5,7 @@ import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { ADMIN_KEY } from "./lib/adminAuth";
+import { apiBodyLimit, securityHeaders } from "./lib/security";
 
 const app: Express = express();
 
@@ -27,10 +28,11 @@ app.use(
     },
   }),
 );
-app.use(cors());
+app.use(securityHeaders);
+app.use(cors({ origin: true, credentials: true }));
 app.use(cookieParser());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: "100kb" }));
+app.use(express.urlencoded({ extended: true, limit: "100kb" }));
 
 app.get("/", (req, res) => {
   const role = req.cookies.role;
@@ -55,7 +57,11 @@ app.get("/", (req, res) => {
 app.get("/set-role/:role", (req, res) => {
   const role = req.params.role;
 
-  res.cookie("role", role);
+  res.cookie("role", role, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+  });
 
   if (role === "customer") {
     return res.redirect("/customer");
@@ -67,7 +73,11 @@ app.get("/set-role/:role", (req, res) => {
 });
 
 app.get("/logout", (req, res) => {
-  res.clearCookie("role");
+  res.clearCookie("role", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+  });
   res.redirect("/");
 });
 
