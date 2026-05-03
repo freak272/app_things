@@ -25,8 +25,6 @@ export const securityHeaders: RequestHandler[] = [
   }),
 ];
 
-export const apiBodyLimit = expressJsonLimit(100 * 1024);
-
 export const sensitiveRouteLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 5,
