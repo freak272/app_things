@@ -152,6 +152,9 @@ export default function Landing() {
             </div>
           </div>
         )}
+        <p className="text-center text-sm text-muted-foreground">
+          <Link href="/pricing" className="underline hover:text-foreground font-medium">See pricing plans →</Link>
+        </p>
       </div>
     </div>
   );
