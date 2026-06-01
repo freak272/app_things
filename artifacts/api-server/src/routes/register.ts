@@ -9,6 +9,31 @@ const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
 
+function buildLogoPrompt(name: string, type: string, subtype: string): string {
+  return `A clean, modern, professional logo for a business called "${name}". Business type: ${type}${subtype ? `, specifically ${subtype}` : ""}. Style: minimalist, flat design, bold shapes, vibrant colors. Simple icon-style graphic — no complex details. White background. No words or letters.`;
+}
+
+async function generateLogoB64(name: string, type: string, subtype: string): Promise<string | null> {
+  const prompt = buildLogoPrompt(name, type, subtype);
+  const response = await openai.images.generate({
+    model: "gpt-image-1",
+    prompt,
+    n: 1,
+    size: "1024x1024",
+    quality: "medium",
+  });
+
+  const b64 = response.data?.[0]?.b64_json;
+  if (b64) return `data:image/png;base64,${b64}`;
+
+  const imageUrl = response.data?.[0]?.url;
+  if (!imageUrl) return null;
+  const imgRes = await fetch(imageUrl);
+  if (!imgRes.ok) return null;
+  const buffer = await imgRes.arrayBuffer();
+  return `data:image/png;base64,${Buffer.from(buffer).toString("base64")}`;
+}
+
 router.post("/register/business", merchantCreationLimiter, async (req, res) => {
   const { adminKey, name, type, subtype, description, themeColor, emoji, ownerName, ownerEmail } = req.body;
 
@@ -23,27 +48,8 @@ router.post("/register/business", merchantCreationLimiter, async (req, res) => {
 
   let logoUrl: string | undefined;
   try {
-    const bizType = type ?? "restaurant";
-    const bizSubtype = subtype ?? "fastfood";
-    const prompt = `A clean, modern, professional logo for a business called "${name.trim()}". 
-Business type: ${bizType}${bizSubtype ? `, specifically ${bizSubtype}` : ""}. 
-Style: minimalist, flat design, bold typography, vibrant colors. 
-The logo should look great as a small icon — simple shapes, no complex details. 
-White or transparent background. No text other than possibly the first letter or abbreviation.`;
-
-    const response = await openai.images.generate({
-      model: "dall-e-3",
-      prompt,
-      n: 1,
-      size: "1024x1024",
-      response_format: "b64_json",
-      quality: "standard",
-    });
-
-    const b64 = response.data?.[0]?.b64_json;
-    if (b64) {
-      logoUrl = `data:image/png;base64,${b64}`;
-    }
+    const result = await generateLogoB64(name.trim(), type ?? "restaurant", subtype ?? "");
+    if (result) logoUrl = result;
   } catch (err) {
     req.log?.warn({ err }, "Logo generation failed, continuing without logo");
   }
@@ -76,34 +82,15 @@ router.post("/register/generate-logo", merchantCreationLimiter, async (req, res)
   }
 
   try {
-    const bizType = type ?? "restaurant";
-    const bizSubtype = subtype ?? "fastfood";
-    const prompt = `A clean, modern, professional logo for a business called "${name.trim()}". 
-Business type: ${bizType}${bizSubtype ? `, specifically ${bizSubtype}` : ""}. 
-Style: minimalist, flat design, bold typography, vibrant colors. 
-The logo should look great as a small icon — simple shapes, no complex details. 
-White or transparent background. No text other than possibly the first letter or abbreviation.`;
-
-    const response = await openai.images.generate({
-      model: "dall-e-3",
-      prompt,
-      n: 1,
-      size: "1024x1024",
-      response_format: "b64_json",
-      quality: "standard",
-    });
-
-    const b64 = response.data?.[0]?.b64_json;
-    if (!b64) {
+    const logoUrl = await generateLogoB64(name.trim(), type ?? "restaurant", subtype ?? "");
+    if (!logoUrl) {
       res.status(500).json({ error: "Logo generation failed." });
       return;
     }
-
-    res.json({ logoUrl: `data:image/png;base64,${b64}` });
+    res.json({ logoUrl });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
-    const status = (err as { status?: number }).status;
-    req.log?.error({ err, message, status }, "Logo generation error");
+    req.log?.error({ err }, "Logo generation error");
     res.status(500).json({ error: `Logo generation failed: ${message}` });
   }
 });
