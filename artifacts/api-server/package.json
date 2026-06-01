@@ -21,7 +21,6 @@
     "openai": "^6.39.1",
     "pino": "^9",
     "pino-http": "^10",
-    "stripe": "^22.2.0",
     "zod": "catalog:"
   },
   "devDependencies": {

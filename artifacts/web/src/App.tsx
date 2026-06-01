@@ -13,6 +13,7 @@ import Login from "@/pages/login";
 import RegisterBusiness from "@/pages/register-business";
 import RegisterCustomer from "@/pages/register-customer";
 import Pricing from "@/pages/pricing";
+import PaymentSuccess from "@/pages/payment-success";
 import Dashboard from "@/pages/dashboard";
 import Inventory from "@/pages/inventory";
 import Orders from "@/pages/orders";
@@ -46,6 +47,7 @@ function Router() {
       <Route path="/register/business" component={RegisterBusiness} />
       <Route path="/register/customer" component={RegisterCustomer} />
       <Route path="/pricing" component={Pricing} />
+      <Route path="/payment/success" component={PaymentSuccess} />
       <Route path="/customer">
         <CustomerRoute component={CustomerHome} />
       </Route>

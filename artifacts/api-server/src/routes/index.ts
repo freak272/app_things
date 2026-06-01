@@ -6,7 +6,7 @@ import statsRouter from "./stats";
 import businessRouter from "./business";
 import bRouter from "./b";
 import registerRouter from "./register";
-import stripeRouter from "./stripe-checkout";
+import paystackRouter from "./paystack";
 
 const router: IRouter = Router();
 
@@ -17,6 +17,6 @@ router.use(statsRouter);
 router.use(businessRouter);
 router.use(bRouter);
 router.use(registerRouter);
-router.use(stripeRouter);
+router.use(paystackRouter);
 
 export default router;
