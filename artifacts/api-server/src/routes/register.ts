@@ -100,9 +100,11 @@ White or transparent background. No text other than possibly the first letter or
     }
 
     res.json({ logoUrl: `data:image/png;base64,${b64}` });
-  } catch (err) {
-    req.log?.error({ err }, "Logo generation error");
-    res.status(500).json({ error: "Logo generation failed. Please try again." });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    const status = (err as { status?: number }).status;
+    req.log?.error({ err, message, status }, "Logo generation error");
+    res.status(500).json({ error: `Logo generation failed: ${message}` });
   }
 });
 
