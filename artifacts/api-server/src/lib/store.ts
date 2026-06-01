@@ -49,6 +49,9 @@ export type BusinessProfile = {
   themeColor?: string;
   emoji?: string;
   trackingEnabled?: boolean;
+  logoUrl?: string;
+  ownerName?: string;
+  ownerEmail?: string;
 };
 
 export type BusinessData = {

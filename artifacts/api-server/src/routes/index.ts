@@ -5,6 +5,7 @@ import ordersRouter from "./orders";
 import statsRouter from "./stats";
 import businessRouter from "./business";
 import bRouter from "./b";
+import registerRouter from "./register";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(ordersRouter);
 router.use(statsRouter);
 router.use(businessRouter);
 router.use(bRouter);
+router.use(registerRouter);
 
 export default router;

@@ -10,6 +10,8 @@ import NotFound from "@/pages/not-found";
 import { AppLayout } from "@/components/layout";
 import Landing from "@/pages/landing";
 import Login from "@/pages/login";
+import RegisterBusiness from "@/pages/register-business";
+import RegisterCustomer from "@/pages/register-customer";
 import Dashboard from "@/pages/dashboard";
 import Inventory from "@/pages/inventory";
 import Orders from "@/pages/orders";
@@ -40,6 +42,8 @@ function Router() {
     <Switch>
       <Route path="/" component={Landing} />
       <Route path="/login/:role" component={Login} />
+      <Route path="/register/business" component={RegisterBusiness} />
+      <Route path="/register/customer" component={RegisterCustomer} />
       <Route path="/customer">
         <CustomerRoute component={CustomerHome} />
       </Route>

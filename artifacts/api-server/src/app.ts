@@ -5,7 +5,7 @@ import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { ADMIN_KEY } from "./lib/adminAuth";
-import { apiBodyLimit, securityHeaders } from "./lib/security";
+import { securityHeaders } from "./lib/security";
 
 const app: Express = express();
 
