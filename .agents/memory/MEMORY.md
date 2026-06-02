@@ -1,0 +1,2 @@
+- [Paystack integration](paystack.md) — South Africa only; no Stripe. Keys in env as PAYSTACK_PUBLIC_KEY / PAYSTACK_SECRET_KEY.
+- [DB persistence](db-persistence.md) — migrated from in-memory store to PostgreSQL via Drizzle; dbStore.ts is the async adapter; seedDatabase() runs on startup.

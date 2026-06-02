@@ -1,108 +1,93 @@
 import { Router } from "express";
-import { store } from "../lib/store";
+import * as db from "../lib/dbStore";
 
 const router = Router();
 
-function requireBizAdminKey(req: import("express").Request, res: import("express").Response, next: import("express").NextFunction, code: string): boolean {
-  const biz = store.getBusiness(code);
+async function requireBizAdminKey(
+  req: import("express").Request,
+  res: import("express").Response,
+  code: string,
+): Promise<boolean> {
+  const biz = await db.getBusiness(code);
   if (!biz) { res.status(404).json({ error: "Business not found" }); return false; }
   const key = (req.headers["x-admin-key"] as string | undefined) ?? (req.query["key"] as string | undefined);
   if (key !== biz.adminKey) { res.status(403).json({ error: "Unauthorized: invalid admin key" }); return false; }
   return true;
 }
 
-router.post("/businesses", (req, res) => {
+router.post("/businesses", async (req, res) => {
   const { adminKey, name, type, subtype, description, themeColor, emoji, trackingEnabled } = req.body;
   if (!adminKey || typeof adminKey !== "string" || adminKey.trim().length < 4) {
     res.status(400).json({ error: "adminKey must be at least 4 characters" });
     return;
   }
-  const biz = store.registerBusiness(adminKey.trim(), { name, type, subtype, description, themeColor, emoji, trackingEnabled });
+  const biz = await db.registerBusiness(adminKey.trim(), { name, type, subtype, description, themeColor, emoji, trackingEnabled });
   res.status(201).json({ code: biz.code, adminKey: biz.adminKey, profile: biz.profile });
 });
 
-router.get("/businesses", (_req, res) => {
-  const seen = new Set<string>();
-  const list: object[] = [];
-  for (const b of store.businesses.values()) {
-    if (seen.has(b.code)) continue;
-    seen.add(b.code);
-    list.push({ code: b.code, name: b.profile.name, type: b.profile.type, subtype: b.profile.subtype, emoji: b.profile.emoji, trackingEnabled: b.profile.trackingEnabled ?? false });
-  }
+router.get("/businesses", async (_req, res) => {
+  const list = await db.listBusinesses();
   res.json(list);
 });
 
-router.get("/b/:code/profile", (req, res) => {
-  const biz = store.getBusiness(req.params.code);
+router.get("/b/:code/profile", async (req, res) => {
+  const biz = await db.getBusiness(req.params.code);
   if (!biz) { res.status(404).json({ error: "Business not found" }); return; }
   res.json(biz.profile);
 });
 
-router.get("/b/:code/setup", (req, res) => {
-  if (!requireBizAdminKey(req, res, res.req?.next ?? (() => {}), req.params.code)) return;
-  const biz = store.getBusiness(req.params.code)!;
-  res.json({ code: biz.code, profile: biz.profile });
+router.get("/b/:code/setup", async (req, res) => {
+  if (!(await requireBizAdminKey(req, res, req.params.code))) return;
+  const biz = await db.getBusiness(req.params.code);
+  res.json({ code: biz!.code, profile: biz!.profile });
 });
 
-router.post("/b/:code/setup", (req, res) => {
+router.post("/b/:code/setup", async (req, res) => {
   const { code } = req.params;
-  const biz = store.getBusiness(code);
-  if (!biz) { res.status(404).json({ error: "Business not found" }); return; }
-  const key = (req.headers["x-admin-key"] as string | undefined) ?? (req.query["key"] as string | undefined);
-  if (key !== biz.adminKey) { res.status(403).json({ error: "Unauthorized" }); return; }
-
+  if (!(await requireBizAdminKey(req, res, code))) return;
   const { type, subtype, name, description, themeColor, emoji, trackingEnabled } = req.body;
-  if (type !== undefined) biz.profile.type = type || null;
-  if (subtype !== undefined) biz.profile.subtype = subtype || null;
-  if (name !== undefined) biz.profile.name = (name as string).trim() || "My Business";
-  if (description !== undefined) biz.profile.description = (description as string).trim() || undefined;
-  if (themeColor !== undefined) biz.profile.themeColor = themeColor || undefined;
-  if (emoji !== undefined) biz.profile.emoji = emoji || undefined;
-  if (trackingEnabled !== undefined) biz.profile.trackingEnabled = Boolean(trackingEnabled);
-
-  res.json(biz.profile);
+  const updated = await db.updateBusinessProfile(code, {
+    type, subtype, name, description, themeColor, emoji,
+    trackingEnabled: trackingEnabled !== undefined ? Boolean(trackingEnabled) : undefined,
+  });
+  if (!updated) { res.status(404).json({ error: "Business not found" }); return; }
+  res.json(updated);
 });
 
-router.get("/b/:code/products", (req, res) => {
-  const biz = store.getBusiness(req.params.code);
+router.get("/b/:code/products", async (req, res) => {
+  const biz = await db.getBusiness(req.params.code);
   if (!biz) { res.status(404).json({ error: "Business not found" }); return; }
-  res.json(biz.products);
+  const prods = await db.bizGetProducts(req.params.code);
+  res.json(prods);
 });
 
-router.post("/b/:code/products", (req, res) => {
+router.post("/b/:code/products", async (req, res) => {
   const { code } = req.params;
-  const biz = store.getBusiness(code);
-  if (!biz) { res.status(404).json({ error: "Business not found" }); return; }
-  const key = (req.headers["x-admin-key"] as string | undefined) ?? (req.query["key"] as string | undefined);
-  if (key !== biz.adminKey) { res.status(403).json({ error: "Unauthorized" }); return; }
-
+  if (!(await requireBizAdminKey(req, res, code))) return;
   const { name, price, stock, sku } = req.body;
   if (!name || typeof name !== "string") { res.status(400).json({ error: "name is required" }); return; }
-  const product = store.bizAddProduct(code, { name, price: Number(price), stock: Number(stock ?? 0), sku });
+  const product = await db.bizAddProduct(code, { name, price: Number(price), stock: Number(stock ?? 0), sku });
+  if (!product) { res.status(404).json({ error: "Business not found" }); return; }
   res.status(201).json(product);
 });
 
-router.delete("/b/:code/products/:id", (req, res) => {
+router.delete("/b/:code/products/:id", async (req, res) => {
   const { code, id } = req.params;
-  const biz = store.getBusiness(code);
-  if (!biz) { res.status(404).json({ error: "Business not found" }); return; }
-  const key = (req.headers["x-admin-key"] as string | undefined) ?? (req.query["key"] as string | undefined);
-  if (key !== biz.adminKey) { res.status(403).json({ error: "Unauthorized" }); return; }
-
-  const ok = store.bizDeleteProduct(code, id);
+  if (!(await requireBizAdminKey(req, res, code))) return;
+  const ok = await db.bizDeleteProduct(code, id);
   if (!ok) { res.status(404).json({ error: "Product not found" }); return; }
   res.json({ ok: true });
 });
 
-router.post("/b/:code/orders", (req, res) => {
+router.post("/b/:code/orders", async (req, res) => {
   const { code } = req.params;
   const { customer, items } = req.body;
-  const result = store.bizCreateOrder(code, { customer, items: items ?? [] });
+  const result = await db.bizCreateOrder(code, { customer, items: items ?? [] });
   if (result.error) { res.status(400).json({ error: result.error }); return; }
   res.status(201).json(result.order);
 });
 
-router.post("/b/:code/order-form", (req, res) => {
+router.post("/b/:code/order-form", async (req, res) => {
   const { code } = req.params;
   const { customer, phone, items: rawItems } = req.body;
   if (!rawItems || typeof rawItems !== "string") {
@@ -111,58 +96,52 @@ router.post("/b/:code/order-form", (req, res) => {
   }
   const parsed = rawItems.split(",").map((s: string) => s.trim()).filter(Boolean);
   if (parsed.length === 0) { res.status(400).json({ error: "No items provided" }); return; }
-  const biz = store.getBusiness(code);
-  if (!biz) { res.status(404).json({ error: "Business not found" }); return; }
-  const order = store.bizCreateFreetextOrder(code, {
+  const order = await db.bizCreateFreetextOrder(code, {
     customer: typeof customer === "string" ? customer : undefined,
     phone: typeof phone === "string" ? phone : undefined,
     items: parsed,
   });
+  if (!order) { res.status(404).json({ error: "Business not found" }); return; }
   res.status(201).json(order);
 });
 
-router.get("/b/:code/orders", (req, res) => {
+router.get("/b/:code/orders", async (req, res) => {
   const { code } = req.params;
-  const biz = store.getBusiness(code);
-  if (!biz) { res.status(404).json({ error: "Business not found" }); return; }
-  const key = (req.headers["x-admin-key"] as string | undefined) ?? (req.query["key"] as string | undefined);
-  if (key !== biz.adminKey) { res.status(403).json({ error: "Unauthorized" }); return; }
-  res.json(biz.orders);
+  if (!(await requireBizAdminKey(req, res, code))) return;
+  const ords = await db.bizGetOrders(code);
+  res.json(ords);
 });
 
-router.post("/b/:code/orders/:id/advance", (req, res) => {
+router.post("/b/:code/orders/:id/advance", async (req, res) => {
   const { code, id } = req.params;
-  const biz = store.getBusiness(code);
-  if (!biz) { res.status(404).json({ error: "Business not found" }); return; }
-  const key = (req.headers["x-admin-key"] as string | undefined) ?? (req.query["key"] as string | undefined);
-  if (key !== biz.adminKey) { res.status(403).json({ error: "Unauthorized" }); return; }
-  const order = store.bizAdvanceOrder(code, id);
+  if (!(await requireBizAdminKey(req, res, code))) return;
+  const order = await db.bizAdvanceOrder(code, id);
   if (!order) { res.status(404).json({ error: "Order not found" }); return; }
   res.json(order);
 });
 
-router.get("/b/:code/my-orders", (req, res) => {
+router.get("/b/:code/my-orders", async (req, res) => {
   const { code } = req.params;
   const contact = (req.query.contact ?? req.query.phone ?? req.query.email) as string | undefined;
   if (!contact) { res.status(400).json({ error: "contact (phone or email) is required" }); return; }
-  const orders = store.bizGetOrdersByContact(code, contact);
-  res.json(orders);
+  const ords = await db.bizGetOrdersByContact(code, contact);
+  res.json(ords);
 });
 
-router.get("/my-orders", (req, res) => {
+router.get("/my-orders", async (req, res) => {
   const contact = (req.query.contact ?? req.query.phone ?? req.query.email) as string | undefined;
   if (!contact) { res.status(400).json({ error: "contact (phone or email) is required" }); return; }
-  const orders = store.getOrdersByContact(contact);
-  res.json(orders);
+  const allBiz = await db.listBusinesses();
+  const results = await Promise.all(allBiz.map((b) => db.bizGetOrdersByContact(b.code, contact)));
+  res.json(results.flat());
 });
 
-router.get("/b/:code/stats", (req, res) => {
+router.get("/b/:code/stats", async (req, res) => {
   const { code } = req.params;
-  const biz = store.getBusiness(code);
-  if (!biz) { res.status(404).json({ error: "Business not found" }); return; }
-  const key = (req.headers["x-admin-key"] as string | undefined) ?? (req.query["key"] as string | undefined);
-  if (key !== biz.adminKey) { res.status(403).json({ error: "Unauthorized" }); return; }
-  res.json(store.bizGetStats(code));
+  if (!(await requireBizAdminKey(req, res, code))) return;
+  const stats = await db.bizGetStats(code);
+  if (!stats) { res.status(404).json({ error: "Business not found" }); return; }
+  res.json(stats);
 });
 
 export default router;

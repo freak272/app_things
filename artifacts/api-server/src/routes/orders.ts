@@ -1,15 +1,17 @@
 import { Router } from "express";
-import { store } from "../lib/store";
-import { CreateOrderBody, AdvanceOrderParams } from "@workspace/api-zod";
-import { requireAdminKey } from "../lib/adminAuth";
+import * as db from "../lib/dbStore";
+import { requireAdminKey, ADMIN_KEY } from "../lib/adminAuth";
 
 const router = Router();
 
-router.get("/orders", requireAdminKey, (_req, res) => {
-  res.json(store.orders);
+router.get("/orders", requireAdminKey, async (_req, res) => {
+  const biz = await db.getBusiness("MAIN01");
+  if (!biz) { res.json([]); return; }
+  const ords = await db.bizGetOrders("MAIN01");
+  res.json(ords);
 });
 
-router.post("/order-form", (req, res) => {
+router.post("/order-form", async (req, res) => {
   const rawItems = req.body.items;
   const customer = req.body.customer;
   const phone = req.body.phone;
@@ -18,47 +20,31 @@ router.post("/order-form", (req, res) => {
     res.status(400).json({ error: "items is required (comma-separated text)" });
     return;
   }
+  const parsed = rawItems.split(",").map((s: string) => s.trim()).filter(Boolean);
+  if (parsed.length === 0) { res.status(400).json({ error: "No items provided" }); return; }
 
-  const parsed = rawItems
-    .split(",")
-    .map((s: string) => s.trim())
-    .filter(Boolean);
-
-  if (parsed.length === 0) {
-    res.status(400).json({ error: "No items provided" });
-    return;
-  }
-
-  const order = store.createFreetextOrder({
+  const order = await db.bizCreateFreetextOrder("MAIN01", {
     customer: typeof customer === "string" ? customer : undefined,
     phone: typeof phone === "string" ? phone : undefined,
     items: parsed,
   });
-
   res.status(201).json(order);
 });
 
-router.post("/orders", (req, res) => {
-  const parsed = CreateOrderBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+router.post("/orders", async (req, res) => {
+  const { customer, items } = req.body;
+  if (!Array.isArray(items) || items.length === 0) {
+    res.status(400).json({ error: "items array is required" });
     return;
   }
-  const { order, error } = store.createOrder(parsed.data);
-  if (error) {
-    res.status(400).json({ error });
-    return;
-  }
-  res.status(201).json(order);
+  const result = await db.bizCreateOrder("MAIN01", { customer, items });
+  if (result.error) { res.status(400).json({ error: result.error }); return; }
+  res.status(201).json(result.order);
 });
 
-router.post("/orders/:id/advance", requireAdminKey, (req, res) => {
-  const { id } = AdvanceOrderParams.parse(req.params);
-  const order = store.advanceOrder(id);
-  if (!order) {
-    res.status(404).json({ error: "Order not found" });
-    return;
-  }
+router.post("/orders/:id/advance", requireAdminKey, async (req, res) => {
+  const order = await db.bizAdvanceOrder("MAIN01", req.params["id"] as string);
+  if (!order) { res.status(404).json({ error: "Order not found" }); return; }
   res.json(order);
 });
 

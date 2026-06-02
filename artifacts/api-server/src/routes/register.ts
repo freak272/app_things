@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { store } from "../lib/store";
+import * as db from "../lib/dbStore";
 import { merchantCreationLimiter } from "../lib/security";
 import { generateSVGLogo } from "../lib/logo";
 
@@ -57,7 +57,7 @@ router.post("/register/business", merchantCreationLimiter, async (req, res) => {
     logoUrl = generateSVGLogo(name.trim(), themeColor, type);
   }
 
-  const biz = store.registerBusiness(adminKey.trim(), {
+  const biz = await db.registerBusiness(adminKey.trim(), {
     name: name.trim(),
     type: type || null,
     subtype: subtype || null,
@@ -86,10 +86,7 @@ router.post("/register/generate-logo", merchantCreationLimiter, async (req, res)
 
   if (useAI) {
     const aiLogo = await generateAILogo(name.trim(), type ?? "restaurant", subtype ?? "");
-    if (aiLogo) {
-      res.json({ logoUrl: aiLogo, source: "ai" });
-      return;
-    }
+    if (aiLogo) { res.json({ logoUrl: aiLogo, source: "ai" }); return; }
   }
 
   const logoUrl = generateSVGLogo(name.trim(), themeColor ?? "indigo", type ?? "restaurant");

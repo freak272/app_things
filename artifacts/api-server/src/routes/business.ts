@@ -1,29 +1,26 @@
 import { Router } from "express";
-import { store } from "../lib/store";
+import * as db from "../lib/dbStore";
 import { requireAdminKey } from "../lib/adminAuth";
 
 const router = Router();
 
-router.get("/business-profile", (_req, res) => {
-  res.json(store.businessProfile);
+router.get("/business-profile", async (_req, res) => {
+  const biz = await db.getBusiness("MAIN01");
+  if (!biz) { res.json({ type: null, subtype: null, name: "My Business" }); return; }
+  res.json(biz.profile);
 });
 
-router.get("/setup-business", requireAdminKey, (_req, res) => {
-  res.json({ ...store.businessProfile, code: store._default.code });
+router.get("/setup-business", requireAdminKey, async (_req, res) => {
+  const biz = await db.getBusiness("MAIN01");
+  if (!biz) { res.json({ type: null, subtype: null, name: "My Business", code: "MAIN01" }); return; }
+  res.json({ ...biz.profile, code: biz.code });
 });
 
-router.post("/setup-business", requireAdminKey, (req, res) => {
+router.post("/setup-business", requireAdminKey, async (req, res) => {
   const { type, subtype, name, description, themeColor, emoji } = req.body;
-  const profile = store.businessProfile;
-
-  if (type !== undefined) profile.type = type || null;
-  if (subtype !== undefined) profile.subtype = subtype || null;
-  if (name !== undefined) profile.name = (name as string).trim() || "My Business";
-  if (description !== undefined) profile.description = (description as string).trim() || undefined;
-  if (themeColor !== undefined) profile.themeColor = themeColor || undefined;
-  if (emoji !== undefined) profile.emoji = emoji || undefined;
-
-  res.json({ ...profile, code: "DEFAULT" });
+  const updated = await db.updateBusinessProfile("MAIN01", { type, subtype, name, description, themeColor, emoji });
+  if (!updated) { res.status(404).json({ error: "Business not found" }); return; }
+  res.json({ ...updated, code: "MAIN01" });
 });
 
 export default router;

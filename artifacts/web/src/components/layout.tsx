@@ -117,7 +117,7 @@ function AppSidebar({
               {role === "customer" ? theme.emoji : <Package size={16} />}
             </div>
             <h1 className="font-bold text-lg tracking-tight uppercase" style={{ color: "hsl(var(--sidebar-foreground))" }}>
-              {role === "customer" && bizProfile?.name ? bizProfile.name : "WAREHOUSE"}
+              {bizProfile?.name ?? "HubGrub"}
             </h1>
           </Link>
         </div>
