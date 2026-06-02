@@ -20,6 +20,8 @@ export const orders = pgTable("orders", {
   items: jsonb("items").notNull().$type<OrderItemJson[]>(),
   total: doublePrecision("total").notNull().default(0),
   status: text("status").notNull().default("NEW"),
+  paymentStatus: text("payment_status").notNull().default("unpaid"),
+  paystackReference: text("paystack_reference"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

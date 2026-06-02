@@ -14,6 +14,9 @@ export type BusinessProfile = {
   logoUrl?: string;
   ownerName?: string;
   ownerEmail?: string;
+  paystackSubaccountCode?: string;
+  settlementBank?: string;
+  accountNumber?: string;
 };
 
 export type Product = {
@@ -41,6 +44,8 @@ export type Order = {
   items: OrderItem[];
   total: number;
   status: OrderStatus;
+  paymentStatus: string;
+  paystackReference?: string;
   createdAt: string;
 };
 
@@ -90,6 +95,9 @@ function rowToProfile(row: typeof businesses.$inferSelect): BusinessProfile {
     logoUrl: row.logoUrl ?? undefined,
     ownerName: row.ownerName ?? undefined,
     ownerEmail: row.ownerEmail ?? undefined,
+    paystackSubaccountCode: row.paystackSubaccountCode ?? undefined,
+    settlementBank: row.settlementBank ?? undefined,
+    accountNumber: row.accountNumber ?? undefined,
   };
 }
 
@@ -112,6 +120,8 @@ function rowToOrder(row: typeof orders.$inferSelect): Order {
     items: (row.items as OrderItem[]) ?? [],
     total: row.total,
     status: row.status as OrderStatus,
+    paymentStatus: row.paymentStatus,
+    paystackReference: row.paystackReference ?? undefined,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -223,7 +233,7 @@ export async function bizGetOrders(code: string): Promise<Order[]> {
 
 export async function bizCreateOrder(
   code: string,
-  input: { customer?: string; items: Array<{ productId: string; quantity: number }> },
+  input: { customer?: string; phone?: string; items: Array<{ productId: string; quantity: number }>; paymentStatus?: string },
 ): Promise<{ order: Order; error?: string }> {
   if (!input.items || input.items.length === 0) return { order: null as unknown as Order, error: "No items in order" };
 
@@ -244,9 +254,11 @@ export async function bizCreateOrder(
     id,
     businessCode: code.toUpperCase(),
     customer: (input.customer ?? "Walk-in").trim() || "Walk-in",
+    phone: input.phone?.trim() || null,
     items: orderItems,
     total,
     status: "NEW",
+    paymentStatus: input.paymentStatus ?? "unpaid",
   });
 
   for (const it of orderItems) {
@@ -326,6 +338,41 @@ export async function bizGetStats(code: string): Promise<StatsResult | null> {
     stockValue,
     ordersByStatus,
   };
+}
+
+export async function updateBusinessSubaccount(
+  code: string,
+  paystackSubaccountCode: string,
+  settlementBank: string,
+  accountNumber: string,
+): Promise<boolean> {
+  const result = await db
+    .update(businesses)
+    .set({ paystackSubaccountCode, settlementBank, accountNumber })
+    .where(eq(businesses.code, code.toUpperCase()))
+    .returning();
+  return result.length > 0;
+}
+
+export async function setOrderPaystackReference(orderId: string, reference: string): Promise<void> {
+  await db.update(orders).set({ paystackReference: reference }).where(eq(orders.id, orderId));
+}
+
+export async function getOrderByReference(reference: string, businessCode: string): Promise<Order | null> {
+  const rows = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.paystackReference, reference), eq(orders.businessCode, businessCode.toUpperCase())));
+  return rows[0] ? rowToOrder(rows[0]) : null;
+}
+
+export async function markOrderPaid(orderId: string, businessCode: string): Promise<Order | null> {
+  const rows = await db
+    .update(orders)
+    .set({ paymentStatus: "paid", status: "NEW" })
+    .where(and(eq(orders.id, orderId), eq(orders.businessCode, businessCode.toUpperCase())))
+    .returning();
+  return rows[0] ? rowToOrder(rows[0]) : null;
 }
 
 export async function seedDatabase(): Promise<void> {

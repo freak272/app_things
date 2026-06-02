@@ -38,7 +38,7 @@ function isReadyStatus(status: string) {
 
 export default function MyOrders() {
   const { customer } = useAuth();
-  const { businessCode, isDefaultBusiness } = useBusiness();
+  const { activeBusinessCode: businessCode, isDefaultBusiness } = useBusiness();
   const [contact, setContact] = useState(customer?.contact ?? "");
   const [searchContact, setSearchContact] = useState(customer?.contact ?? "");
   const [searched, setSearched] = useState(!!customer?.contact);

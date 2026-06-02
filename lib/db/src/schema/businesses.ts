@@ -15,6 +15,9 @@ export const businesses = pgTable("businesses", {
   ownerName: text("owner_name"),
   ownerEmail: text("owner_email"),
   trackingEnabled: boolean("tracking_enabled").notNull().default(false),
+  paystackSubaccountCode: text("paystack_subaccount_code"),
+  settlementBank: text("settlement_bank"),
+  accountNumber: text("account_number"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

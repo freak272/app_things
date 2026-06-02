@@ -29,7 +29,7 @@ export default function PlaceOrder() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { customer } = useAuth();
-  const { businessCode, isDefaultBusiness } = useBusiness();
+  const { activeBusinessCode: businessCode, isDefaultBusiness } = useBusiness();
   const [, navigate] = useLocation();
 
   const [mode, setMode] = useState<Mode>("type");

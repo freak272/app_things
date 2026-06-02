@@ -1,0 +1,30 @@
+### 1. Database Schema Extensions (SQLAlchemy / PostgreSQL style)
+Design or extend the database models to support multi-tenant split payments:
+- **Tenants/Merchants Table:** Add fields for `paystack_subaccount_code` (e.g., ACCT_xxxx), `business_name`, `settlement_bank`, and `account_number`.
+- **Orders Table:** Ensure fields exist for `id` (UUID), `tenant_id` (foreign key with strict isolation), `total_amount` (stored in cents/minor units for Paystack), `payment_status` (pending, paid, failed), and `paystack_reference` (unique string).
+
+### 2. Tenant Onboarding: Paystack Subaccount API (Backend)
+Create a Python API endpoint (`POST /api/v1/tenant/payout-setup`) that allows a logged-in merchant to set up their banking details:
+- It must validate the input (Bank Code, Account Number).
+- It must make a secure server-to-server request to the Paystack Create Subaccount API endpoint (`https://api.paystack.co/subaccount`) passing the platform's master secret key, `business_name`, `settlement_bank`, `account_number`, and a fixed `percentage_charge` (our platform commission).
+- On success, parse the `subaccount_code` from Paystack's response and save it securely to that tenant's record in the database.
+
+### 3. Frontend Checkout Initialization (PWA Client-Side)
+Provide the frontend JavaScript logic for the customer checkout flow using the Paystack Inline Popup JS SDK:
+- When a customer clicks "Pay", the app must first hit our backend to generate a `pending` order and retrieve a unique `paystack_reference`.
+- Initialize the Paystack popup passing: `key` (Our Platform Public Key), `email` (customer email), `amount` (in cents), `ref` (our unique order reference), and crucially, the tenant's specific `subaccount` code dynamically fetched based on the store's QR-code context.
+
+### 4. Production-Grade Webhook Handler (Backend API)
+Create a robust, secure webhook endpoint (`POST /api/v1/payments/webhook`) to listen for Paystack events (`charge.success`):
+- **Security:** Implement strict Paystack IP whitelist validation or cryptographic signature verification using the `x-paystack-signature` header and our platform's Secret Key.
+- **Idempotency & Logic:** 
+  1. Parse the payload to extract the transaction `reference` and `amount`.
+  2. Query the database for the matching order. Ensure the order belongs to the correct tenant domain context.
+  3. Verify the transaction amount matches the database order amount exactly to prevent tamper exploits.
+  4. Update the order status to `paid`.
+- **Real-Time Dispatch:** Once the order is updated, trigger an asynchronous event (e.g., via WebSockets or Server-Sent Events) to instantly push the new order notification directly to that specific tenant's live management dashboard.
+
+### 5. Multi-Tenant Edge-Case Guardrails
+Ensure the code explicitly addresses:
+- **Data Isolation:** Prevent "Tenant A" from ever querying or intercepting webhooks/orders belonging to "Tenant B".
+- **Resiliency:** Handle cases where a customer closes the PWA browser tab prematurely during checkout (ensuring the background webhook remains the single source of truth for order fulfillment).

@@ -7,6 +7,7 @@ import businessRouter from "./business";
 import bRouter from "./b";
 import registerRouter from "./register";
 import paystackRouter from "./paystack";
+import eventsRouter from "./events";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(businessRouter);
 router.use(bRouter);
 router.use(registerRouter);
 router.use(paystackRouter);
+router.use(eventsRouter);
 
 export default router;
